@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Marand Sale Auto - Postări în grupuri",
+  "version": "1.0.0",
+  "description": "Pregătește anunțurile auto în grupurile de Facebook. Tu verifici și apeși Postează.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage", "unlimitedStorage", "scripting", "sidePanel"],
+  "host_permissions": ["https://www.facebook.com/*", "https://web.facebook.com/*"],
+  "background": { "service_worker": "background.js" },
+  "side_panel": { "default_path": "panel.html" },
+  "action": { "default_title": "Marand Sale Auto - Postări" }
+}
