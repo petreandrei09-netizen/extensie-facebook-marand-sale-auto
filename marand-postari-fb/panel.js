@@ -4,7 +4,7 @@ const REPEAT_DAYS = 7;   // un anunț postat recent într-un grup vine debifat
 const DAILY_ADVICE = 10; // peste atât, panoul afișează un avertisment
 const MAX_IMAGES = 10;
 
-let s = { ads: [], groups: [], log: [], session: null };
+let s = { ads: [], groups: [], log: [], session: null, auto: null };
 let draft = { id: null, images: [] };
 let unchecked = new Set();
 let run = 0; // invalidează completările rămase în urmă după Sari/Oprește
@@ -119,7 +119,8 @@ async function stop() {
 function render() {
   const ses = s.session;
   $('session').hidden = !ses;
-  $('setup').hidden = !!ses;
+  $('setup').hidden = !!ses || !!s.auto;
+  renderAuto();
   if (ses) {
     const g = s.groups.find(x => x.id === ses.queue[ses.pos]);
     $('sTitle').textContent = `Grupul ${ses.pos + 1} din ${ses.queue.length}: ${g?.name || ses.queue[ses.pos]}`;
@@ -158,13 +159,35 @@ function render() {
   }));
   renderStart();
 }
+const groupName = id => s.groups.find(g => g.id === id)?.name || id;
+const hhmm = t => new Date(t).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
+function renderAuto() {
+  const a = s.auto;
+  $('autoBox').hidden = !a;
+  if (!a) return;
+  $('aStop').hidden = !a.active;
+  $('aClose').hidden = a.active;
+  $('aStatus').textContent = !a.active ? a.msg
+    : a.nextAt ? `Următorul: ${groupName(a.queue[a.pos])}, la ora ${hhmm(a.nextAt)}.`
+    : `Postez acum în ${groupName(a.queue[a.pos])}. Nu folosi tabul de Facebook.`;
+  $('aList').replaceChildren(...a.queue.map((gid, i) => {
+    const row = document.createElement('div'), name = document.createElement('span'), sm = document.createElement('small');
+    row.className = 'g';
+    name.textContent = groupName(gid);
+    const r = a.results[i];
+    sm.textContent = r ? `${hhmm(r.at)}: ${r.msg}` : a.active ? 'În așteptare' : 'Nepostat';
+    name.append(sm);
+    row.append(name);
+    return row;
+  }));
+}
 const selected = () => s.groups.filter(g => !unchecked.has(g.id)).map(g => g.id);
 function renderStart() {
   const n = selected().length;
   const today = s.log.filter(l => new Date(l.at).toDateString() === new Date().toDateString()).length;
   $('today').textContent = `Postări azi: ${today}. Grupuri bifate: ${n}.` +
     (today + n > DAILY_ADVICE ? ` Atenție: peste ${DAILY_ADVICE} postări pe zi crește riscul ca Facebook să te restricționeze.` : '');
-  $('start').disabled = !n;
+  $('start').disabled = $('startAuto').disabled = !n;
 }
 
 /* ---------- Butoane ---------- */
@@ -207,6 +230,23 @@ $('start').onclick = async () => {
   render();
   openCurrent();
 };
+$('startAuto').onclick = async () => {
+  const queue = selected();
+  if (!await saveAd()) return $('adText').focus();
+  await chrome.runtime.sendMessage({ type: 'autoStart', ad: draft.id, queue });
+};
+$('aStop').onclick = () => chrome.runtime.sendMessage({ type: 'autoStop' });
+$('aClose').onclick = async () => {
+  const ad = s.auto.ad;
+  s.auto = null;
+  await save('auto');
+  loadAd(ad);
+};
+// postarea automată rulează în fundal; panoul doar urmărește starea
+chrome.storage.onChanged.addListener(ch => {
+  if (ch.log) s.log = ch.log.newValue || [];
+  if (ch.auto) { s.auto = ch.auto.newValue || null; render(); }
+});
 $('sDone').onclick = () => advance(true);
 $('sSkip').onclick = () => advance(false);
 $('sRetry').onclick = () => openCurrent(false);
@@ -217,7 +257,7 @@ $('sCopy').onclick = async () => {
 };
 
 (async () => {
-  Object.assign(s, await chrome.storage.local.get(['ads', 'groups', 'log', 'session']));
-  loadAd(s.session?.ad || s.ads[0]?.id || null);
+  Object.assign(s, await chrome.storage.local.get(['ads', 'groups', 'log', 'session', 'auto']));
+  loadAd(s.session?.ad || s.auto?.ad || s.ads[0]?.id || null);
   if (s.session) setStatus('Sesiune reluată. Apasă „Completează din nou” dacă anunțul nu este completat.');
 })();

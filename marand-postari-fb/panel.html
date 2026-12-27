@@ -45,6 +45,16 @@ button:disabled{opacity:.5;cursor:default}
   </div>
 </section>
 
+<section id="autoBox" hidden>
+  <h2>Postare automată</h2>
+  <p id="aStatus" role="status"></p>
+  <div id="aList"></div>
+  <div class="row">
+    <button class="main" id="aStop">Oprește</button>
+    <button class="main" id="aClose">Înapoi la anunțuri</button>
+  </div>
+</section>
+
 <div id="setup">
 <section>
   <h2>1. Anunțul</h2>
@@ -74,7 +84,11 @@ button:disabled{opacity:.5;cursor:default}
 <section>
   <h2>3. Postează</h2>
   <p class="mut" id="today"></p>
-  <button class="main" id="start">Începe</button>
+  <p class="mut">Automat: primul grup acum, apoi câte unul la 20 de minute. Lasă Chrome deschis și calculatorul deblocat.</p>
+  <div class="row">
+    <button class="main" id="startAuto">Postează automat</button>
+    <button id="start">Verific eu fiecare postare</button>
+  </div>
 </section>
 </div>
 <script src="fill.js"></script>

@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
   "name": "Marand Sale Auto - Postări în grupuri",
-  "version": "1.0.0",
-  "description": "Pregătește anunțurile auto în grupurile de Facebook. Tu verifici și apeși Postează.",
+  "version": "1.1.0",
+  "description": "Postează anunțurile auto în grupurile de Facebook alese, câte unul la 20 de minute.",
   "minimum_chrome_version": "116",
-  "permissions": ["storage", "unlimitedStorage", "scripting", "sidePanel"],
+  "permissions": ["storage", "unlimitedStorage", "scripting", "sidePanel", "alarms", "power"],
   "host_permissions": ["https://www.facebook.com/*", "https://web.facebook.com/*"],
   "background": { "service_worker": "background.js" },
   "side_panel": { "default_path": "panel.html" },

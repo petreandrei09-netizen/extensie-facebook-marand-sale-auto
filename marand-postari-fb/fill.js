@@ -1,5 +1,6 @@
-// Rulează în pagina grupului. Completează anunțul, dar NU apasă niciodată „Postează”.
-async function fillComposer(adId) {
+// Rulează în pagina grupului și completează anunțul.
+// Apasă „Postează” doar în modul automat, când primește autoId.
+async function fillComposer(adId, autoId = null) {
   const { ads = [] } = await chrome.storage.local.get('ads');
   const ad = ads.find(a => a.id === adId);
   if (!ad) return { ok: false, msg: 'Anunțul nu mai există.' };
@@ -61,7 +62,29 @@ async function fillComposer(adId) {
     }
     paste(dt);
     if (!await waitFor(() => previews() > before, 10000))
-      return { ok: true, msg: 'Text completat. Nu pot confirma pozele: verifică dacă apar, altfel adaugă-le manual.' };
+      return autoId ? { ok: false, msg: 'Nu am postat: pozele nu s-au încărcat.' } : { ok: true, msg: 'Text completat. Nu pot confirma pozele: verifică dacă apar, altfel adaugă-le manual.' };
+  }
+  if (autoId) {
+    const POST = /^(postează|publică|post)$/i;
+    const BLOCK = /blocat temporar|temporarily blocked|restricționat|restricted|nu poți folosi această funcți|can.t use this feature|limităm|we limit how often/i;
+    const dialog = box.closest('[role="dialog"]');
+    const button = () => [...dialog.querySelectorAll('[role="button"], button')].find(e => visible(e)
+      && e.getAttribute('aria-disabled') !== 'true' && !e.disabled
+      && POST.test((e.getAttribute('aria-label') || e.textContent).trim()));
+    // butonul rămâne inactiv cât timp se încarcă pozele
+    if (!await waitFor(button, 45000)) return { ok: false, msg: 'Nu am postat: butonul „Postează” nu a fost găsit sau este inactiv.' };
+    await sleep(1500);
+    const { auto } = await chrome.storage.local.get('auto');
+    if (!auto?.active || auto.id !== autoId) return { ok: false, msg: 'Nu am postat: ai oprit postarea automată.' };
+    const target = button();
+    if (!target) return { ok: false, msg: 'Nu am postat: butonul „Postează” a devenit inactiv.' };
+    target.click();
+    const closed = await waitFor(() => !box.isConnected || !visible(box), 60000);
+    await sleep(2000);
+    if ([...document.querySelectorAll('[role="dialog"], [role="alert"], [role="alertdialog"]')].some(e => visible(e) && !e.contains(box) && BLOCK.test(e.textContent)))
+      return { ok: false, stop: true, msg: 'Facebook afișează un avertisment de restricționare. Citește-l înainte să continui.' };
+    if (!closed) return { ok: false, stop: true, msg: 'Am apăsat „Postează”, dar Facebook nu a confirmat. Verifică grupul.' };
+    return { ok: true, posted: true, msg: 'Trimis.' };
   }
   return { ok: true, msg: 'Anunț completat. Verifică-l și apasă „Postează” pe Facebook.' };
 }
